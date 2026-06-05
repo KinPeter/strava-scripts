@@ -8,6 +8,7 @@
 // @run-at       document-idle
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=tampermonkey.net
 // @grant        GM.xmlHttpRequest
+// @connect      localhost
 // @connect      api.p-kin.com
 // ==/UserScript==
 
@@ -23,6 +24,7 @@ const CENTRAL_API_KEY = "<your-api-key>";
 
   try {
     await waitForElement('div[data-testid="web-feed-entry"]');
+    await sleep(1000);
 
     showInfo("Checking for new activities to sync...");
 
@@ -84,16 +86,36 @@ async function getUnsyncedIds(activityIds) {
 }
 
 async function handleActivities(activityIds) {
-  const gpxFiles = [];
-
   for (const id of activityIds) {
-    const gpx = await downloadGpx(id);
-    gpxFiles.push(gpx);
+    let gpx;
+    try {
+      gpx = await downloadGpx(id);
+    } catch (err) {
+      showError(`Failed to download GPX for activity ${id}: ${err.message}`);
+      await sleep(500);
+      continue;
+    }
+
     const { type, name, timestamp } = parseGpxMeta(gpx);
     showInfo(`Downloaded GPX for activity ${id}, ${type}: ${name} at ${timestamp}`);
+
+    try {
+      const result = await uploadActivity(id, gpx);
+      showInfo(`Uploaded ${name} (${id}) to PK-Central with id ${result.id}`);
+    } catch (err) {
+      showError(`Failed to upload activity ${id}: ${err.message}`);
+    }
+
+    try {
+      const filename = `${timestamp}_${type}_${name}_${id}.gpx`;
+      downloadGpxToPC(gpx, filename);
+      showInfo(`Downloaded ${filename} to PC`);
+    } catch (err) {
+      showError(`Failed to download GPX file to PC ${id}: ${err.message}`);
+    }
+
     await sleep(500);
   }
-  return gpxFiles;
 }
 
 async function downloadGpx(activityId) {
@@ -108,6 +130,42 @@ async function downloadGpx(activityId) {
   }
 
   return await response.text();
+}
+
+/**
+ * Download GPX text as a file to the user's PC by creating a temporary download link.
+ * Avoids GM.download whitelist issues.
+ */
+function downloadGpxToPC(gpxText, filename) {
+  const blob = new Blob([gpxText], { type: "application/gpx+xml" });
+  const url = URL.createObjectURL(blob);
+
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.style.display = "none";
+  document.body.appendChild(a);
+  a.click();
+
+  // Clean up
+  setTimeout(() => {
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }, 1000);
+}
+
+async function uploadActivity(sourceId, gpx) {
+  const result = await multipartPostRequest(
+    `${CENTRAL_API_URL}/activities/upload`,
+    "gpx_file", // file field name
+    gpx, // file content (GPX string)
+    `${sourceId}.gpx`, // filename
+    "source_id", // string field name
+    sourceId, // string field value
+    { "X-PK-Api-Key": CENTRAL_API_KEY },
+  );
+
+  return result;
 }
 
 function sleep(ms) {
@@ -153,7 +211,75 @@ async function postRequest(url, body, extraHeaders = {}) {
     response: response.response,
   });
 
+  if (response.status < 200 || response.status >= 300) {
+    throw new Error(
+      `POST ${url} failed with status ${response.status}: ${JSON.stringify(response.response)}`,
+    );
+  }
+
   return response.response; // already parsed JSON
+}
+
+/**
+ * Send a multipart/form-data POST request with one file field and one string field.
+ * @param {string} url - The endpoint URL
+ * @param {string} fileFieldName - Name of the file form field
+ * @param {string} fileData - File content as a string (e.g. GPX text)
+ * @param {string} fileName - Original filename to include in the Content-Disposition header
+ * @param {string} stringFieldName - Name of the string form field
+ * @param {string} stringValue - Value of the string form field
+ * @param {object} [extraHeaders={}] - Additional headers to include
+ * @returns {Promise<object>} Parsed JSON response
+ */
+async function multipartPostRequest(
+  url,
+  fileFieldName,
+  fileData,
+  fileName,
+  stringFieldName,
+  stringValue,
+  extraHeaders = {},
+) {
+  const boundary = "----PKBoundary" + Math.random().toString(36).slice(2);
+
+  let body = "";
+
+  // String field
+  body += `--${boundary}\r\n`;
+  body += `Content-Disposition: form-data; name="${stringFieldName}"\r\n\r\n`;
+  body += `${stringValue}\r\n`;
+
+  // File field
+  body += `--${boundary}\r\n`;
+  body += `Content-Disposition: form-data; name="${fileFieldName}"; filename="${fileName}"\r\n`;
+  body += `Content-Type: application/octet-stream\r\n\r\n`;
+  body += fileData;
+  body += `\r\n--${boundary}--\r\n`;
+
+  const response = await GM.xmlHttpRequest({
+    method: "POST",
+    url,
+    headers: {
+      "Content-Type": `multipart/form-data; boundary=${boundary}`,
+      ...extraHeaders,
+    },
+    data: body,
+    responseType: "json",
+  });
+
+  console.log("GM Multipart Response:", {
+    status: response.status,
+    finalUrl: response.finalUrl,
+    response: response.response,
+  });
+
+  if (response.status < 200 || response.status >= 300) {
+    throw new Error(
+      `Multipart POST ${url} failed with status ${response.status}: ${JSON.stringify(response.response)}`,
+    );
+  }
+
+  return response.response;
 }
 
 function injectNotificationContainer() {
