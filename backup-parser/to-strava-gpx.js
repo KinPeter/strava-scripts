@@ -11,17 +11,17 @@
 // ---------------------------------------------------------------------------
 
 /** XML header & root element for basic GPX (no extensions like hr/cad). */
-const STRAVA_HEADER_BASIC = `<?xml version="1.0" encoding="UTF-8"?>
+export const STRAVA_HEADER_BASIC = `<?xml version="1.0" encoding="UTF-8"?>
 <gpx creator="StravaGPX" version="1.1" xmlns="http://www.topografix.com/GPX/1/1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">`;
 
 /** XML header & root element for GPX with Garmin extensions (hr/cad). */
-const STRAVA_HEADER_EXT = `<?xml version="1.0" encoding="UTF-8"?>
+export const STRAVA_HEADER_EXT = `<?xml version="1.0" encoding="UTF-8"?>
 <gpx creator="StravaGPX" version="1.1" xmlns="http://www.topografix.com/GPX/1/1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd http://www.garmin.com/xmlschemas/GpxExtensions/v3 http://www.garmin.com/xmlschemas/GpxExtensionsv3.xsd http://www.garmin.com/xmlschemas/TrackPointExtension/v1 http://www.garmin.com/xmlschemas/TrackPointExtensionv1.xsd" xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v1" xmlns:gpxx="http://www.garmin.com/xmlschemas/GpxExtensions/v3">`;
 
 /**
  * Map CSV activity types to the values Strava uses inside the <type> tag.
  */
-const TYPE_MAP = {
+export const TYPE_MAP = {
   Walk: "walking",
   Ride: "cycling",
   Sail: "Sail",

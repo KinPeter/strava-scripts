@@ -14,4 +14,4 @@ parseCsv({ startDate: "2020-01-01" });
  * Collect the filtered activity files into temp/gpx/ with a standard
  * naming convention: {YYYY-MM-DD}_{type}_{name}_{id}.gpx
  */
-collectGpx();
+await collectGpx();

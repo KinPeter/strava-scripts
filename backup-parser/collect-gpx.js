@@ -3,6 +3,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import { toStravaGpx } from "./to-strava-gpx.js";
+import { fitToGpx } from "./fit-to-gpx.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -38,12 +39,12 @@ function sanitize(name) {
  * convention {YYYY-MM-DD}_{type}_{name}_{id}.gpx.
  *
  * Handles:
- *   1. .gpx         – copy directly
- *   2. .gpx.gz      – gunzip then write as .gpx
- *   3. .fit.gz      – skipped (needs conversion)
+ *   1. .gpx         – transform to Strava format, write
+ *   2. .gpx.gz      – gunzip, transform to Strava format, write
+ *   3. .fit.gz      – gunzip, decode FIT, convert to Strava GPX, write
  *   4. other        – skipped (unknown format)
  */
-export function collectGpx() {
+export async function collectGpx() {
   // Remove the output directory if it exists, then recreate it fresh
   if (existsSync(GPX_OUT_DIR)) {
     rmSync(GPX_OUT_DIR, { recursive: true, force: true });
@@ -77,8 +78,12 @@ export function collectGpx() {
       writeFileSync(destPath, gpx);
       copied++;
     } else if (filename.endsWith(".fit.gz")) {
-      // Scenario 3: skip fit.gz for now
-      skipped++;
+      // Scenario 3: decompress, decode FIT, convert to Strava GPX, write
+      const compressed = readFileSync(srcPath);
+      const fitBuffer = gunzipSync(compressed);
+      const gpx = await fitToGpx(fitBuffer, type, name);
+      writeFileSync(destPath, gpx);
+      copied++;
     } else {
       // Unknown extension
       skipped++;
@@ -87,6 +92,6 @@ export function collectGpx() {
 
   console.log(`Copied ${copied} activity files to ${GPX_OUT_DIR}`);
   if (skipped > 0) {
-    console.log(`Skipped ${skipped} activities (fit.gz or unsupported format)`);
+    console.log(`Skipped ${skipped} activities (unsupported format)`);
   }
 }
