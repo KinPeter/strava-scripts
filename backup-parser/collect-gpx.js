@@ -53,6 +53,7 @@ function sanitize(name) {
  *   4. other        – skipped (unknown format)
  */
 export async function collectGpx() {
+  console.log("Collecting GPX files...");
   // Remove the output directory if it exists, then recreate it fresh
   if (existsSync(GPX_OUT_DIR)) {
     rmSync(GPX_OUT_DIR, { recursive: true, force: true });

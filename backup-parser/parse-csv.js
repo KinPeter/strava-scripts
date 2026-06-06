@@ -70,6 +70,7 @@ function parseCSVLine(line) {
  * @param {string} [options.startDate] - Start date string in YYYY-MM-DD format
  */
 export function parseCsv(options = {}) {
+  console.log("Parsing activities.csv...");
   const { startDate } = options;
 
   // Parse the optional startDate filter

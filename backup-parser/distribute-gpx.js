@@ -79,6 +79,7 @@ function classify(filename) {
  * year and activity category.
  */
 export function distributeGpx() {
+  console.log("Distributing files for output...");
   if (!existsSync(GPX_SRC_DIR)) {
     console.log(`Source directory not found: ${GPX_SRC_DIR}`);
     return;
