@@ -1,5 +1,6 @@
 import { parseCsv } from "./parse-csv.js";
 import { collectGpx } from "./collect-gpx.js";
+import { distributeGpx } from "./distribute-gpx.js";
 
 /**
  * Step 1
@@ -15,3 +16,10 @@ parseCsv({ startDate: "2020-01-01" });
  * naming convention: {YYYY-MM-DD}_{type}_{name}_{id}.gpx
  */
 await collectGpx();
+
+/**
+ * Step 3
+ * Distribute the collected GPX files into output/ organized by year
+ * and activity category (Walking / Cycling / Boating).
+ */
+distributeGpx();
