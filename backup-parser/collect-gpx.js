@@ -30,7 +30,15 @@ function formatDate(dateStr) {
  * @returns {string}
  */
 function sanitize(name) {
-  return name.replace(/[/\\?%*:|"<> ]/g, "_");
+  return name
+    .replace(/[/\\?%*:|"<>]/g, "_") // replace unsafe filesystem chars with underscore
+    .replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}]/gu, "") // strip emojis (including flags)
+    .replace(/\u200D/g, "") // strip zero-width joiner
+    .replace(/\uFE0F/g, "") // strip variation selector-16
+    .replace(/\u20E3/g, "") // strip combining enclosing keycap
+    .replace(/\s+/g, "_") // collapse whitespace to single underscore
+    .replace(/_+/g, "_") // collapse multiple underscores
+    .replace(/^_|_$/g, ""); // trim leading/trailing underscores
 }
 
 /**
