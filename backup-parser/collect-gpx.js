@@ -76,23 +76,51 @@ export async function collectGpx() {
     if (filename.endsWith(".gpx")) {
       // Scenario 1: plain .gpx – read, transform to Strava format, write
       const raw = readFileSync(srcPath, "utf-8");
-      const gpx = toStravaGpx(raw, type, name);
-      writeFileSync(destPath, gpx);
-      copied++;
+      try {
+        const gpx = toStravaGpx(raw, type, name);
+        writeFileSync(destPath, gpx);
+        copied++;
+      } catch (err) {
+        if (err.message.startsWith("ValidationError:")) {
+          console.log(`  Skipping ${filename}: ${err.message}`);
+          skipped++;
+        } else {
+          throw err;
+        }
+      }
     } else if (filename.endsWith(".gpx.gz")) {
       // Scenario 2: decompress, transform to Strava format, write
       const compressed = readFileSync(srcPath);
       const raw = gunzipSync(compressed).toString("utf-8");
-      const gpx = toStravaGpx(raw, type, name);
-      writeFileSync(destPath, gpx);
-      copied++;
+      try {
+        const gpx = toStravaGpx(raw, type, name);
+        writeFileSync(destPath, gpx);
+        copied++;
+      } catch (err) {
+        if (err.message.startsWith("ValidationError:")) {
+          console.log(`  Skipping ${filename}: ${err.message}`);
+          skipped++;
+        } else {
+          throw err;
+        }
+      }
     } else if (filename.endsWith(".fit.gz")) {
       // Scenario 3: decompress, decode FIT, convert to Strava GPX, write
       const compressed = readFileSync(srcPath);
       const fitBuffer = gunzipSync(compressed);
-      const gpx = await fitToGpx(fitBuffer, type, name);
-      writeFileSync(destPath, gpx);
-      copied++;
+      try {
+        const rawGpx = await fitToGpx(fitBuffer, type, name);
+        const gpx = toStravaGpx(rawGpx, type, name);
+        writeFileSync(destPath, gpx);
+        copied++;
+      } catch (err) {
+        if (err.message.startsWith("ValidationError:")) {
+          console.log(`  Skipping ${filename}: ${err.message}`);
+          skipped++;
+        } else {
+          throw err;
+        }
+      }
     } else {
       // Unknown extension
       skipped++;

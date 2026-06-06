@@ -27,6 +27,26 @@ export const TYPE_MAP = {
   Sail: "Sail",
 };
 
+/**
+ * Cycling subtype values that Strava may use inside <type>.
+ * These are all normalized to "cycling".
+ */
+const CYCLING_SUBTYPES = new Set([
+  "cycling",
+  "mountain_biking",
+  "gravel_cycling",
+  "road_cycling",
+  "cross_country_cycling",
+  "cyclocross",
+  "bmx",
+  "track_cycling",
+  "trail_cycling",
+  "virtual_cycling",
+  "hand_cycling",
+  "ebike_cycling",
+  "commuting",
+]);
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -49,6 +69,29 @@ function isStravaGpx(content) {
 function extractMetadataTime(content) {
   const match = content.match(/<metadate>([^<]*)<\/metadate>/);
   return match ? match[1].trim() : "";
+}
+
+/**
+ * Extract the inner text of a given XML tag (first occurrence).
+ * @param {string} content - XML content
+ * @param {string} tag     - Tag name (e.g. "name", "type")
+ * @returns {string}
+ */
+function extractTagContent(content, tag) {
+  const regex = new RegExp(`<${tag}>([^<]*)</${tag}>`);
+  const match = content.match(regex);
+  return match ? match[1].trim() : "";
+}
+
+/**
+ * Replace the inner text of the first occurrence of a given XML tag.
+ * @param {string} content  - XML content
+ * @param {string} tag      - Tag name (e.g. "name", "type")
+ * @param {string} newValue - New inner text
+ * @returns {string}
+ */
+function replaceTagContent(content, tag, newValue) {
+  return content.replace(new RegExp(`<${tag}>[^<]*</${tag}>`), `<${tag}>${newValue}</${tag}>`);
 }
 
 /**
@@ -112,17 +155,49 @@ function formatTrackpoint(trkpt) {
  */
 export function toStravaGpx(gpxContent, activityType, activityName) {
   // -----------------------------------------------------------------------
-  // 1. Verify — is this already a StravaGPX file?
+  // 1. Validate inputs
+  // -----------------------------------------------------------------------
+  if (!activityType || activityType.trim() === "") {
+    throw new Error("ValidationError: activityType must not be empty");
+  }
+  if (!activityName || activityName.trim() === "") {
+    throw new Error("ValidationError: activityName must not be empty");
+  }
+
+  // -----------------------------------------------------------------------
+  // 2. Extract and validate trackpoints
+  // -----------------------------------------------------------------------
+  const trackpoints = extractTrackpoints(gpxContent);
+  if (trackpoints.length === 0) {
+    throw new Error("ValidationError: GPX content must have at least one trackpoint");
+  }
+
+  // -----------------------------------------------------------------------
+  // 3. Already in StravaGPX format? Validate embedded content and return.
   // -----------------------------------------------------------------------
   if (isStravaGpx(gpxContent)) {
+    const embeddedName = extractTagContent(gpxContent, "name");
+    const embeddedType = extractTagContent(gpxContent, "type");
+
+    if (!embeddedName) {
+      throw new Error("ValidationError: StravaGPX content has an empty <name>");
+    }
+    if (!embeddedType) {
+      throw new Error("ValidationError: StravaGPX content has an empty <type>");
+    }
+
+    // Normalize cycling subtypes to "cycling"
+    if (CYCLING_SUBTYPES.has(embeddedType)) {
+      return replaceTagContent(gpxContent, "type", "cycling");
+    }
+
     return gpxContent;
   }
 
   // -----------------------------------------------------------------------
-  // 2. Extract content
+  // 4. Extract content
   // -----------------------------------------------------------------------
   const metadataTime = extractMetadataTime(gpxContent);
-  const trackpoints = extractTrackpoints(gpxContent);
 
   // Determine whether any trackpoint carries Garmin extensions (hr / cad)
   const hasExtensions = trackpoints.some((tp) => tp.includes("<extensions>"));
@@ -131,7 +206,7 @@ export function toStravaGpx(gpxContent, activityType, activityName) {
   const gpxType = TYPE_MAP[activityType] || activityType;
 
   // -----------------------------------------------------------------------
-  // 3. Rebuild in StravaGPX format
+  // 5. Rebuild in StravaGPX format
   // -----------------------------------------------------------------------
   const header = hasExtensions ? STRAVA_HEADER_EXT : STRAVA_HEADER_BASIC;
   const formattedTrkpts = trackpoints.map(formatTrackpoint).join("\n");
