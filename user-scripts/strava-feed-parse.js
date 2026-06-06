@@ -107,7 +107,7 @@ async function handleActivities(activityIds) {
     }
 
     try {
-      const filename = `${timestamp}_${type}_${name}_${id}.gpx`;
+      const filename = `${timestamp.substring(0, 10)}_${type}_${name}_${id}.gpx`;
       downloadGpxToPC(gpx, filename);
       showInfo(`Downloaded ${filename} to PC`);
     } catch (err) {
