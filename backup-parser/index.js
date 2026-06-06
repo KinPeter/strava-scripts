@@ -2,6 +2,7 @@ import { parseCsv } from "./parse-csv.js";
 import { collectGpx } from "./collect-gpx.js";
 import { distributeGpx } from "./distribute-gpx.js";
 import { uploadGpx } from "./upload-gpx.js";
+import { askReadyToUpload } from "./prompt.js";
 
 /**
  * Step 1
@@ -30,4 +31,5 @@ distributeGpx();
  * Upload all GPX files from the output/ directory to the PK-Central API.
  * Uses the Strava activity ID from the filename as the source_id.
  */
+await askReadyToUpload();
 await uploadGpx();
