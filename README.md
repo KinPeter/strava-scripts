@@ -19,6 +19,10 @@ A collection of scripts for working with Strava activity data — parsing Strava
 │   ├── strava-feed-parse.js         # Syncs from the Strava dashboard feed
 │   └── strava-my-activities-parse.js # Syncs from the training log page
 │
+├── google-apps-scripts/ # Google Apps Script web apps deployed to script.google.com
+│   ├── gpx-upload.js    # Receives GPX files & saves to Drive
+│   └── steps-sync.js    # Aggregates Samsung Health step data from Drive CSVs
+│
 ├── output/             # Organized GPX output (grouped by year / category)
 ├── temp/               # Working directory for intermediate files
 ├── .env                # API configuration (CENTRAL_API_URL, CENTRAL_API_KEY)
@@ -45,9 +49,18 @@ Two [Tampermonkey](https://www.tampermonkey.net/) scripts that run in the browse
 - **Strava Feed Parse** — automatically scans the dashboard feed for new activities by "Peter Kin" and syncs them to the PK-Central API
 - **Strava My Activities Parse** — adds a "Sync Activities" button to the training log page for on-demand syncing
 
-Both scripts download GPX data from Strava, upload it to the PK-Central API, and save a local copy to the user's machine.
+Both scripts download GPX data from Strava, upload it to the PK-Central API, save a local copy to the user's machine, **and upload a copy to a Google Drive folder** via the GPX Upload GAS web app.
 
 See [user-scripts/README.md](./user-scripts/README.md) for detailed setup and usage instructions.
+
+### `google-apps-scripts/`
+
+Two [Google Apps Script](https://script.google.com/) web apps deployed to provide serverless API endpoints:
+
+- **GPX Upload** — receives base64-encoded GPX files via POST and saves them to a structured Drive folder (`GPX/{year}/{type}/`) with duplicate detection
+- **Steps Sync** — reads Samsung Health step CSV files from Drive and returns aggregated daily step totals via GET, with optional date range filtering
+
+These web apps are called by the Tampermonkey user scripts (GPX upload) and by external automation (steps sync). See [google-apps-scripts/README.md](./google-apps-scripts/README.md) for deployment and usage instructions.
 
 ## Requirements
 
