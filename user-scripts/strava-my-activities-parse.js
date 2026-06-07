@@ -10,12 +10,16 @@
 // @grant        GM.xmlHttpRequest
 // @connect      localhost
 // @connect      api.p-kin.com
+// @connect      script.google.com
+// @connect      script.googleusercontent.com
 // ==/UserScript==
 
 /* global GM */
 
 const CENTRAL_API_URL = "<your-api-url>";
 const CENTRAL_API_KEY = "<your-api-key>";
+const UPLOAD_GPX_API_URL = "<your-api-url>";
+const UPLOAD_GPX_API_KEY = "<your-api-key>";
 
 (async function () {
   "use strict";
@@ -169,6 +173,16 @@ async function handleActivities(activityIds) {
       showError(`Failed to download GPX file to PC ${id}: ${err.message}`);
     }
 
+    // Upload to Google Drive
+    try {
+      const safeName = sanitize(name);
+      const filename = `${timestamp.substring(0, 10)}_${type}_${safeName}_${id}.gpx`;
+      await uploadGpxToDrive(gpx, filename);
+      showInfo(`Uploaded ${filename} to Google Drive`);
+    } catch (err) {
+      showError(`Failed to upload GPX to Drive ${id}: ${err.message}`);
+    }
+
     await sleep(300);
   }
 }
@@ -221,6 +235,50 @@ async function uploadActivity(sourceId, gpx) {
   );
 
   return result;
+}
+
+/**
+ * Upload GPX text to Google Drive via the GAS web app endpoint.
+ * Sends base64-encoded file as URL-encoded form to avoid multipart issues.
+ * @param {string} gpxText - The GPX file content
+ * @param {string} filename - The filename to save as in Drive
+ * @returns {Promise<object>} Parsed JSON response
+ */
+async function uploadGpxToDrive(gpxText, filename) {
+  // Base64-encode the GPX text safely (handles Unicode)
+  const bytes = new TextEncoder().encode(gpxText);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  const base64Data = btoa(binary);
+
+  const url = `${UPLOAD_GPX_API_URL}?apiKey=${UPLOAD_GPX_API_KEY}`;
+  const body = new URLSearchParams({ filename, fileData: base64Data }).toString();
+
+  const response = await GM.xmlHttpRequest({
+    method: "POST",
+    url,
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    data: body,
+    responseType: "json",
+  });
+
+  console.log("GAS Drive Upload Response:", {
+    status: response.status,
+    finalUrl: response.finalUrl,
+    response: response.response,
+  });
+
+  if (response.status < 200 || response.status >= 300) {
+    throw new Error(
+      `Drive upload failed with status ${response.status}: ${JSON.stringify(response.response)}`,
+    );
+  }
+
+  return response.response;
 }
 
 function sleep(ms) {
